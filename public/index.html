@@ -65,7 +65,6 @@ ul.muted{ margin:0; padding-left:1.2em; }
   background:var(--surface); color:var(--fg); cursor:pointer;
 }
 .choice-group button.selected{ background:var(--accent); border-color:var(--accent); color:var(--accent-fg); }
-.check-row{ display:flex; align-items:flex-start; gap:8px; font-size:0.85rem; color:var(--fg-dim); }
 .progress-wrap{ display:flex; align-items:center; gap:10px; font-size:0.82rem; color:var(--fg-dim); }
 .progress-bar{ flex:1; height:6px; border-radius:99px; background:var(--surface-2); overflow:hidden; }
 .progress-fill{ height:100%; background:var(--accent); border-radius:99px; transition:width .2s; }
@@ -112,80 +111,10 @@ ul.muted{ margin:0; padding-left:1.2em; }
         <li>終了後、希望すれば和音を聴き分ける追加問題（任意・10問）も受けられます。</li>
         <li>音は毎回ピアノ・声（ハミング）・弦楽器のいずれかでランダムに鳴らされます。</li>
         <li>ログインは不要です。氏名・メールアドレスなどは一切収集しません。</li>
-        <li>回答と、簡単な音楽経験に関するアンケートは、研究用の集計データとして匿名で保存されます。</li>
+        <li>回答は研究用の集計データとして匿名で保存されます。</li>
       </ul>
     </div>
-    <label class="check-row">
-      <input type="checkbox" id="consentCheck" style="margin-top:2px;">
-      <span>内容を理解し、研究データとして回答が記録されることに同意します。</span>
-    </label>
-    <button class="btn" id="startBtn" disabled type="button">次へ（アンケート）</button>
-  </section>
-
-  <section id="screen-demo" class="card" hidden>
-    <h2>音楽経験について</h2>
-    <p class="muted">本検査が音楽経験とどう関連するかを調べるための質問です。わかる範囲でお答えください。</p>
-
-    <div class="field">
-      <span class="q">楽器演奏や歌唱のレッスン・習い事を受けた経験はありますか？</span>
-      <div class="choice-group" data-field="hasTraining">
-        <button type="button" data-value="yes">ある</button>
-        <button type="button" data-value="no">ない</button>
-      </div>
-    </div>
-
-    <div id="trainingDetails" hidden style="display:flex;flex-direction:column;gap:14px;">
-      <div class="field">
-        <span class="q">習い始めた年齢は？</span>
-        <div class="choice-group" data-field="startAge">
-          <button type="button" data-value="~6">6歳以下</button>
-          <button type="button" data-value="7-9">7〜9歳</button>
-          <button type="button" data-value="10-12">10〜12歳</button>
-          <button type="button" data-value="13-15">13〜15歳</button>
-          <button type="button" data-value="16+">16歳以上</button>
-        </div>
-      </div>
-      <div class="field">
-        <span class="q">これまでの合計経験年数は？</span>
-        <div class="choice-group" data-field="years">
-          <button type="button" data-value="<1">1年未満</button>
-          <button type="button" data-value="1-3">1〜3年</button>
-          <button type="button" data-value="4-6">4〜6年</button>
-          <button type="button" data-value="7-10">7〜10年</button>
-          <button type="button" data-value="10+">10年以上</button>
-        </div>
-      </div>
-      <div class="field">
-        <span class="q">主な学習方法は？</span>
-        <div class="choice-group" data-field="lessonType">
-          <button type="button" data-value="private">個人レッスン</button>
-          <button type="button" data-value="group">グループレッスン</button>
-          <button type="button" data-value="self">独学</button>
-          <button type="button" data-value="school">学校の音楽授業のみ</button>
-          <button type="button" data-value="other">その他</button>
-        </div>
-      </div>
-      <div class="field">
-        <span class="q">主な楽器・分野は？</span>
-        <div class="choice-group" data-field="instrument">
-          <button type="button" data-value="piano">ピアノ</button>
-          <button type="button" data-value="strings">弦楽器</button>
-          <button type="button" data-value="winds">管楽器</button>
-          <button type="button" data-value="voice">声楽（歌）</button>
-          <button type="button" data-value="percussion">打楽器</button>
-          <button type="button" data-value="multi">その他・複数</button>
-        </div>
-      </div>
-      <div class="field">
-        <span class="q">現在も続けていますか？</span>
-        <div class="choice-group" data-field="stillActive">
-          <button type="button" data-value="yes">続けている</button>
-          <button type="button" data-value="no">今は続けていない</button>
-        </div>
-      </div>
-    </div>
-
-    <button class="btn" id="toTestBtn" disabled type="button">テストを始める</button>
+    <button class="btn" id="startBtn" type="button">テストを始める</button>
   </section>
 
   <section id="screen-single" class="card" hidden>
@@ -270,16 +199,35 @@ ul.muted{ margin:0; padding-left:1.2em; }
   function randomChoice(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
 
   // ---------- audio engine ----------
+  // AudioContext can start (or fall back) in a "suspended" state, and some
+  // mobile browsers silently drop the very first sound unless the context
+  // is actually running and "unlocked" by a user gesture before scheduling.
+  // ensureAudioRunning() is awaited before every note so playback is reliable.
   let audioCtx = null;
+  let audioUnlocked = false;
   function getCtx(){
     if(!audioCtx){ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
-    if(audioCtx.state === 'suspended'){ audioCtx.resume(); }
     return audioCtx;
   }
-  function playNote(freq, timbre, gainScale){
-    gainScale = gainScale || 1;
+  async function ensureAudioRunning(){
     const c = getCtx();
-    const t0 = c.currentTime + 0.02;
+    if(c.state !== 'running'){
+      try{ await c.resume(); }catch(e){ /* ignore; we still try to play */ }
+    }
+    if(!audioUnlocked){
+      try{
+        const buffer = c.createBuffer(1, 1, 22050);
+        const src = c.createBufferSource();
+        src.buffer = buffer; src.connect(c.destination); src.start(0);
+      }catch(e){ /* ignore */ }
+      audioUnlocked = true;
+    }
+    return c;
+  }
+  async function playNote(freq, timbre, gainScale){
+    gainScale = gainScale || 1;
+    const c = await ensureAudioRunning();
+    const t0 = c.currentTime + 0.05;
     const duration = timbre === 'piano' ? 1.6 : 1.4;
     const bus = c.createGain(); bus.gain.value = gainScale; bus.connect(c.destination);
     if(timbre === 'piano'){
@@ -319,46 +267,18 @@ ul.muted{ margin:0; padding-left:1.2em; }
 
   // ---------- screens ----------
   function showScreen(id){
-    ['screen-intro','screen-demo','screen-single','screen-chord-offer','screen-chord','screen-results']
+    ['screen-intro','screen-single','screen-chord-offer','screen-chord','screen-results']
       .forEach(s=> document.getElementById(s).hidden = (s!==id));
   }
 
   // ---------- intro ----------
-  const consentCheck = document.getElementById('consentCheck');
   const startBtn = document.getElementById('startBtn');
-  consentCheck.addEventListener('change', ()=>{ startBtn.disabled = !consentCheck.checked; });
-  startBtn.addEventListener('click', ()=>{ getCtx(); showScreen('screen-demo'); });
-
-  // ---------- demographics ----------
-  const demo = { hasTraining:null, startAge:null, years:null, lessonType:null, instrument:null, stillActive:null };
-  const trainingDetails = document.getElementById('trainingDetails');
-  const toTestBtn = document.getElementById('toTestBtn');
-
-  document.querySelectorAll('#screen-demo .choice-group').forEach(group=>{
-    const field = group.dataset.field;
-    group.querySelectorAll('button').forEach(btn=>{
-      btn.addEventListener('click', ()=>{
-        demo[field] = btn.dataset.value;
-        group.querySelectorAll('button').forEach(b=> b.classList.toggle('selected', b===btn));
-        if(field === 'hasTraining'){
-          trainingDetails.hidden = (btn.dataset.value !== 'yes');
-          if(btn.dataset.value !== 'yes'){
-            demo.startAge = demo.years = demo.lessonType = demo.instrument = demo.stillActive = null;
-          }
-        }
-        validateDemo();
-      });
-    });
+  startBtn.addEventListener('click', async ()=>{
+    startBtn.disabled = true;
+    await ensureAudioRunning();
+    showScreen('screen-single');
+    startSingleTest();
   });
-  function validateDemo(){
-    if(demo.hasTraining === 'no'){ toTestBtn.disabled = false; return; }
-    if(demo.hasTraining === 'yes'){
-      toTestBtn.disabled = !(demo.startAge && demo.years && demo.lessonType && demo.instrument && demo.stillActive);
-      return;
-    }
-    toTestBtn.disabled = true;
-  }
-  toTestBtn.addEventListener('click', ()=>{ showScreen('screen-single'); startSingleTest(); });
 
   // ---------- keyboard (shared, fixed range) ----------
   const WHITE_W = 46, BLACK_W = 28;
@@ -566,7 +486,6 @@ ul.muted{ margin:0; padding-left:1.2em; }
     const s = computeSingleStats();
     const c = computeChordStats();
     return {
-      music: Object.assign({}, demo),
       single: {
         trials: singleAnswers,
         n: s.n, accuracy: s.accuracy, chromaAccuracy: s.chromaAccuracy, meanAbsError: s.meanAbsError
