@@ -123,8 +123,8 @@ ul.muted{ margin:0; padding-left:1.2em; }
       <div class="progress-bar"><div class="progress-fill" id="singleProgressFill" style="width:0%"></div></div>
     </div>
     <div class="stage">
-      <p id="singleStatus" class="status">まもなく音が鳴ります</p>
-      <button class="btn-ghost" id="singleReplayBtn" type="button">🔁 もう一度聴く</button>
+      <p id="singleStatus" class="status">ボタンを押すと音が鳴ります</p>
+      <button class="btn" id="singlePlayBtn" type="button">🔊 音を聴く</button>
     </div>
     <div class="keyboard-scroll">
       <div id="keyboard" class="keyboard"></div>
@@ -146,8 +146,8 @@ ul.muted{ margin:0; padding-left:1.2em; }
       <div class="progress-bar"><div class="progress-fill" id="chordProgressFill" style="width:0%"></div></div>
     </div>
     <div class="stage">
-      <p id="chordStatus" class="status">まもなく和音が鳴ります</p>
-      <button class="btn-ghost" id="chordReplayBtn" type="button">🔁 もう一度聴く</button>
+      <p id="chordStatus" class="status">ボタンを押すと和音が鳴ります</p>
+      <button class="btn" id="chordPlayBtn" type="button">🔊 和音を聴く</button>
     </div>
     <div class="field">
       <span class="q">根音（いちばん低い音）は？</span>
@@ -313,11 +313,15 @@ ul.muted{ margin:0; padding-left:1.2em; }
   })();
 
   // ---------- single-note test ----------
+  // Sound is only ever played in direct response to a button click (never
+  // auto-played on a timer), because browsers can silently refuse to play
+  // audio that wasn't triggered by a fresh, direct user gesture. This also
+  // lets the participant re-listen as many times as they want before answering.
   let singleOrder = [], singleTimbres = [], singleAnswers = [], singleIndex = 0;
   const singleStatus = document.getElementById('singleStatus');
   const singleProgressLabel = document.getElementById('singleProgressLabel');
   const singleProgressFill = document.getElementById('singleProgressFill');
-  const singleReplayBtn = document.getElementById('singleReplayBtn');
+  const singlePlayBtn = document.getElementById('singlePlayBtn');
 
   function startSingleTest(){
     singleOrder = shuffle(FIXED_SINGLE_NOTES);
@@ -329,11 +333,12 @@ ul.muted{ margin:0; padding-left:1.2em; }
     if(singleIndex >= singleOrder.length){ finishSingleTest(); return; }
     singleProgressLabel.textContent = '単音テスト ' + (singleIndex+1) + ' / ' + singleOrder.length;
     singleProgressFill.style.width = Math.round(singleIndex/singleOrder.length*100) + '%';
+    singleStatus.textContent = 'ボタンを押すと音が鳴ります';
+  }
+  singlePlayBtn.addEventListener('click', ()=>{
+    if(singleIndex >= singleOrder.length) return;
     singleStatus.textContent = '音を聴いて、鍵盤をタップしてください';
     playNote(midiToFreq(singleOrder[singleIndex]), singleTimbres[singleIndex], 1);
-  }
-  singleReplayBtn.addEventListener('click', ()=>{
-    if(singleIndex < singleOrder.length){ playNote(midiToFreq(singleOrder[singleIndex]), singleTimbres[singleIndex], 1); }
   });
   function recordSingleAnswer(midi){
     if(singleIndex >= singleOrder.length) return;
@@ -358,7 +363,7 @@ ul.muted{ margin:0; padding-left:1.2em; }
   const chordStatus = document.getElementById('chordStatus');
   const chordProgressLabel = document.getElementById('chordProgressLabel');
   const chordProgressFill = document.getElementById('chordProgressFill');
-  const chordReplayBtn = document.getElementById('chordReplayBtn');
+  const chordPlayBtn = document.getElementById('chordPlayBtn');
 
   for(let p=0;p<12;p++){
     const btn = document.createElement('button');
@@ -410,11 +415,14 @@ ul.muted{ margin:0; padding-left:1.2em; }
     if(chordIndex >= chordOrder.length){ finishChordTest(); return; }
     chordProgressLabel.textContent = '和音テスト ' + (chordIndex+1) + ' / ' + chordOrder.length;
     chordProgressFill.style.width = Math.round(chordIndex/chordOrder.length*100) + '%';
-    chordStatus.textContent = '音を聴いて、根音と種類を選んでください';
+    chordStatus.textContent = 'ボタンを押すと和音が鳴ります';
     resetChordPicker();
-    playChord(chordIndex);
   }
-  chordReplayBtn.addEventListener('click', ()=>{ if(chordIndex < chordOrder.length){ playChord(chordIndex); } });
+  chordPlayBtn.addEventListener('click', ()=>{
+    if(chordIndex >= chordOrder.length) return;
+    chordStatus.textContent = '音を聴いて、根音と種類を選んでください';
+    playChord(chordIndex);
+  });
   submitChordBtn.addEventListener('click', ()=>{
     if(chordIndex >= chordOrder.length || selectedRootPc===null || !selectedQuality) return;
     const item = chordOrder[chordIndex];
