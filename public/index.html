@@ -125,6 +125,7 @@ ul.muted{ margin:0; padding-left:1.2em; }
     <div class="stage">
       <p id="singleStatus" class="status">ボタンを押すと音が鳴ります</p>
       <button class="btn" id="singlePlayBtn" type="button">🔊 音を聴く</button>
+      <p class="muted" style="font-size:0.78rem;">音が鳴らない場合は、端末の音量やサイレントスイッチ（マナーモード）をご確認のうえ、もう一度ボタンを押してください。</p>
     </div>
     <div class="keyboard-scroll">
       <div id="keyboard" class="keyboard"></div>
@@ -148,6 +149,7 @@ ul.muted{ margin:0; padding-left:1.2em; }
     <div class="stage">
       <p id="chordStatus" class="status">ボタンを押すと和音が鳴ります</p>
       <button class="btn" id="chordPlayBtn" type="button">🔊 和音を聴く</button>
+      <p class="muted" style="font-size:0.78rem;">音が鳴らない場合は、端末の音量やサイレントスイッチ（マナーモード）をご確認のうえ、もう一度ボタンを押してください。</p>
     </div>
     <div class="field">
       <span class="q">根音（いちばん低い音）は？</span>
@@ -209,17 +211,33 @@ ul.muted{ margin:0; padding-left:1.2em; }
     if(!audioCtx){ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
     return audioCtx;
   }
+  async function unlockCtx(c){
+    try{
+      const buffer = c.createBuffer(1, 1, 22050);
+      const src = c.createBufferSource();
+      src.buffer = buffer; src.connect(c.destination); src.start(0);
+    }catch(e){ /* ignore */ }
+  }
   async function ensureAudioRunning(){
-    const c = getCtx();
+    let c = getCtx();
     if(c.state !== 'running'){
-      try{ await c.resume(); }catch(e){ /* ignore; we still try to play */ }
+      try{ await c.resume(); }catch(e){ /* ignore; we still try to recover below */ }
+    }
+    if(c.state !== 'running'){
+      // Some mobile browsers (notably iOS Safari, after the screen locks,
+      // a notification interrupts audio, or the tab is backgrounded for a
+      // while) leave the context stuck in "suspended"/"interrupted" and it
+      // never comes back via resume(). This is why playback can quietly
+      // die partway through the test. The reliable fix is to throw the
+      // stuck context away and build a fresh one.
+      try{ await c.close(); }catch(e){ /* ignore */ }
+      audioCtx = null;
+      c = getCtx();
+      try{ await c.resume(); }catch(e){ /* ignore */ }
+      audioUnlocked = false;
     }
     if(!audioUnlocked){
-      try{
-        const buffer = c.createBuffer(1, 1, 22050);
-        const src = c.createBufferSource();
-        src.buffer = buffer; src.connect(c.destination); src.start(0);
-      }catch(e){ /* ignore */ }
+      await unlockCtx(c);
       audioUnlocked = true;
     }
     return c;
